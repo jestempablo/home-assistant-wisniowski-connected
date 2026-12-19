@@ -4,7 +4,7 @@ import asyncio
 import base64
 import hashlib
 import time
-from unittest.mock import patch
+from unittest.mock import AsyncMock, call, patch
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
@@ -188,6 +188,45 @@ async def test_subscription_recovers_after_transport_failure(hass, entry, cloud,
         assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     finally:
         remove_listener()
+
+
+async def test_subscription_backs_off_on_clean_closes_and_resets_after_data(hass, entry, cloud, subscription):
+    events, _ = subscription
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
+    # Only replace the coordinator's clock. The last subscription waits on the
+    # empty queue so even a missing delay cannot cause an infinite test loop.
+    sleep = AsyncMock()
+    with patch(
+        "custom_components.wisniowski_connected.coordinator.asyncio",
+        sleep=sleep,
+        CancelledError=asyncio.CancelledError,
+    ):
+        for end in (None, None, ConnectionResetError(), None, None, None, None):
+            events.put_nowait(end)
+        events.put_nowait({"onGateStatusChanged": {"channelId": "test-channel-id", "position": 35}})
+        events.put_nowait(None)
+        await hass.async_block_till_done()
+
+    assert coordinator.data["test-channel-id"].position == 35
+    assert sleep.await_args_list == [call(delay) for delay in (2, 4, 8, 16, 32, 60, 60, 2)]
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
+async def test_unload_during_backoff_cancels_reconnect(hass, entry, cloud, subscription):
+    events, disconnected = subscription
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
+    client = coordinator.client
+    with patch.object(client, "async_subscribe", wraps=client.async_subscribe) as reconnect:
+        events.put_nowait(None)
+        async with asyncio.timeout(2):
+            await disconnected.wait()
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert coordinator._subscription_task.cancelled()
+        reconnect.assert_not_called()
 
 
 async def test_subscription_auth_failure_stops_listener_and_starts_reauth(hass, entry, cloud, subscription):

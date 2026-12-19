@@ -69,7 +69,9 @@ class WisniowskiGateCover(CoordinatorEntity[WisniowskiCoordinator], CoverEntity)
         if gate is None:
             return CoverEntityFeature(0)
         features = CoverEntityFeature(0)
-        if self.coordinator.client.supports_set_direction(gate) or self.coordinator.client.supports_step_by_step(gate):
+        # A step is a toggle that can start a stationary gate. Only the
+        # dedicated button may send it, even if a cover action is called directly.
+        if self.coordinator.client.supports_set_direction(gate):
             features |= CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.STOP
         if self.coordinator.client.supports_set_position(gate):
             features |= CoverEntityFeature.SET_POSITION
@@ -138,34 +140,22 @@ class WisniowskiGateCover(CoordinatorEntity[WisniowskiCoordinator], CoverEntity)
         """Open the gate."""
 
         gate = self.gate
-        if gate is None:
-            return
-        if self.coordinator.client.supports_set_direction(gate):
+        if gate is not None and self.coordinator.client.supports_set_direction(gate):
             await self.coordinator.async_open(gate)
-        elif self.is_closed:
-            await self.coordinator.async_step_by_step(gate)
 
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the gate."""
 
         gate = self.gate
-        if gate is None:
-            return
-        if self.coordinator.client.supports_set_direction(gate):
+        if gate is not None and self.coordinator.client.supports_set_direction(gate):
             await self.coordinator.async_close(gate)
-        elif self.is_closed is False:
-            await self.coordinator.async_step_by_step(gate)
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Stop the gate."""
 
         gate = self.gate
-        if gate is None:
-            return
-        if self.coordinator.client.supports_set_direction(gate):
+        if gate is not None and self.coordinator.client.supports_set_direction(gate):
             await self.coordinator.async_stop_cover(gate)
-        else:
-            await self.coordinator.async_step_by_step(gate)
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         """Set gate position."""

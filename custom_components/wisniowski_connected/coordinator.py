@@ -101,8 +101,10 @@ class WisniowskiCoordinator(DataUpdateCoordinator[dict[str, WisniowskiGate]]):
                 return
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.debug("Wisniowski subscription disconnected: %s", exc)
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, 60)
+
+            # A normal WebSocket close also ends the subscription iterator.
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 60)
 
     def _apply_subscription_event(self, event: dict[str, Any]) -> None:
         current = dict(self.data or {})

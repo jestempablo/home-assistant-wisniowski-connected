@@ -36,6 +36,8 @@ def subscription(enable_custom_integrations, monkeypatch):
         try:
             while True:
                 event = await events.get()
+                if event is None:  # The server closed the subscription normally.
+                    return
                 if isinstance(event, Exception):
                     raise event
                 yield event
@@ -47,7 +49,12 @@ def subscription(enable_custom_integrations, monkeypatch):
 
 
 @pytest.fixture
-def cloud(aioclient_mock):
+def gate_capabilities():
+    return {"supportedGateFeatures": ["SET_DIR", "SET_POS", "STEP_BY_STEP"]}
+
+
+@pytest.fixture
+def cloud(aioclient_mock, gate_capabilities):
     broker = "https://broker.example.invalid"
     aioclient_mock.post(
         api.KEYCLOAK_TOKEN_URL,
@@ -84,7 +91,7 @@ def cloud(aioclient_mock):
         "payload": {
             "deviceConnectionState": "CONNECTED",
             "position": 100,
-            "supportedGateFeatures": ["SET_DIR", "SET_POS", "STEP_BY_STEP"],
+            **gate_capabilities,
         },
     }
     aioclient_mock.post(

@@ -35,18 +35,14 @@ This is a cloud integration. It does not provide offline LAN control. In testing
 - Slow polling fallback every 5 minutes.
 - Diagnostic entities for API authentication, gate cloud connection, access-token expiry, refresh-token expiry, and refresh-token rotation time.
 
-## Installation With HACS
+## Installation via Marketplace or HACS
 
-For now, add this repository as a HACS custom repository:
-
-1. Open HACS in Home Assistant.
-2. Open **Custom repositories**.
-3. Add this repository URL.
-4. Select category **Integration**.
-5. Install **Wisniowski Connected**.
-6. Restart Home Assistant.
-7. Go to **Settings > Devices & services > Add integration**.
-8. Search for **Wisniowski Connected**.
+1. Open **Settings → Marketplace** in Home Assistant 2026.11 or later, or open **HACS** on earlier versions. Search for **Wisniowski Connected**.
+2. If it is missing from the catalog, [open the repository in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=jestempablo&repository=home-assistant-wisniowski-connected&category=integration) or add it manually using `https://github.com/jestempablo/home-assistant-wisniowski-connected`.
+   - In Marketplace, choose **Add from link**.
+   - In HACS, open **Custom repositories** and choose **Integration** as the category.
+3. Download **Wisniowski Connected** and restart Home Assistant if prompted.
+4. Go to **Settings → Devices & services → Add integration** and select **Wisniowski Connected**.
 
 ## Manual Installation
 
@@ -94,6 +90,12 @@ Each supported gate exposes:
 
 The refresh-token expiry sensor can show `unknown` if the token itself does not contain an expiry claim and Keycloak has not returned `refresh_expires_in` yet. Its attributes explain whether the expiry is known and where the value came from. The integration still rotates refresh tokens when the server provides a new one.
 
+### Upgrading a step-by-step gate to 0.1.5
+
+If your gate only supports step-by-step control, the cover still shows its state. Use the separate **Step by step** button to send a single pulse. Open, Close and Stop appear only when the gate accepts directional commands. Position control remains available where supported.
+
+Review automations and voice commands that used cover actions on step-only gates. A pulse can open a closed gate. Use `button.press` only when you intend to toggle the gate. Do not substitute it for a Stop or Close action.
+
 ## State Updates
 
 The integration does not poll every few seconds.
@@ -104,7 +106,7 @@ Normal operation uses a GraphQL WebSocket subscription, so state changes are pus
 - every 5 minutes as a fallback,
 - 2 seconds after sending a command.
 
-The WebSocket heartbeat is only a connection keepalive, not a full state poll.
+The WebSocket heartbeat keeps the connection alive without polling the gate. After a normal close or a connection error, the integration waits 2 seconds before reconnecting. The delay doubles up to 60 seconds and resets to 2 seconds after a subscription event.
 
 ## Known Limitations
 
@@ -143,15 +145,11 @@ Useful issue reports include:
 - redacted Home Assistant logs
 - screenshots of entity states with sensitive identifiers hidden
 
-## HACS and Marketplace
-
-Home Assistant 2026.11 includes the Marketplace under **Settings → Marketplace**. You can install this public repository using **Add from link**. Earlier Home Assistant releases use HACS.
-
-Marketplace and HACS share the `hacs/default` catalog. Inclusion requires passing HACS and hassfest checks and a full GitHub release. The integration already ships its icon under `custom_components/wisniowski_connected/brand/`. See the [catalog submission guide](https://contributors.home-assistant.io/marketplace/guides/catalog/).
-
 ## Maintenance
 
 This project is maintained in spare time. Pull requests and clear test reports are welcome, but support for untested hardware and account setups cannot be promised.
+
+Marketplace and HACS share the `hacs/default` catalog. Inclusion requires passing HACS and hassfest checks and a full GitHub release. See the [catalog submission guide](https://contributors.home-assistant.io/marketplace/guides/catalog/).
 
 Run the cloud client regression tests in a Python 3.13 virtual environment.
 
